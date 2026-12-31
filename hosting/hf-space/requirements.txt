@@ -1,0 +1,6 @@
+# HF Space dependencies. Installed by Hugging Face, not locally.
+# torch/transformers are added only when the real Atlas checkpoint
+# loader is wired (Atlas is a custom PyTorch model, not a
+# transformers AutoModel) — keeping this minimal until then.
+gradio
+huggingface_hub

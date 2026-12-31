@@ -1,0 +1,30 @@
+{
+  "quota_used": {},
+  "jobs": [
+    {
+      "id": 1,
+      "title": "atlas-10m smoke relay",
+      "service": "kaggle",
+      "status": "queued",
+      "at": "2026-12-30T13:51:56+00:00"
+    },
+    {
+      "id": 2,
+      "title": "atlas-50m first real leg after 10m smoke relay proven",
+      "service": "kaggle",
+      "status": "queued",
+      "at": "2026-12-30T14:23:14+00:00"
+    }
+  ],
+  "checkpoints": [
+    {
+      "path": "checkpoints/smoke/latest.npz",
+      "sha256": "610f2ac583f0f9f7aaa994182736b13be057cdba157cc2babeb4c4a9646e9afd",
+      "bytes": 489148,
+      "step": 200,
+      "service": "local-smoke",
+      "at": "2026-12-30T14:23:14+00:00"
+    }
+  ],
+  "log": []
+}

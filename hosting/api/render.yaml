@@ -1,0 +1,21 @@
+# Atlas progress API on Render — FREE plan only, backup host.
+# NOT LIVE: no Render account exists yet. Steps in ../CONNECT.md.
+# Free tier (re-check before use): 750 instance-hours/month, service
+# sleeps when idle and wakes slowly. Disk is ephemeral: SQLite rows can
+# vanish on redeploy/restart, so Cloudflare D1 stays the primary
+# registry. If Render asks for a card or an upgrade: stop, do not add
+# one. ATLAS_SECRET is set in the Render dashboard (sync: false means
+# "prompt for the value", it is never stored in this file).
+services:
+  - type: web
+    name: atlas-progress-api
+    runtime: python
+    plan: free
+    buildCommand: "true"
+    startCommand: "python3 server.py"
+    healthCheckPath: /status
+    envVars:
+      - key: ATLAS_SECRET
+        sync: false
+      - key: ATLAS_DB_PATH
+        value: /tmp/atlas_progress.sqlite3

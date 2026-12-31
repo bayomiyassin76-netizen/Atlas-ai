@@ -1,0 +1,26 @@
+# Atlas AI progress API — Cloudflare Worker config (FREE plan only).
+# NOT LIVE: no Cloudflare account exists yet. Deploy steps in ../CONNECT.md.
+#
+# Before first deploy:
+#   1. wrangler login                     (free account, no card)
+#   2. wrangler d1 create atlas-progress  (prints a database_id)
+#   3. Paste that id over REPLACE_AFTER_D1_CREATE below.
+#   4. wrangler d1 execute atlas-progress --remote --file=schema.sql
+#   5. wrangler secret put ATLAS_SECRET   (type a long random secret;
+#                                          it is stored by Cloudflare,
+#                                          never written in this repo)
+#   6. wrangler deploy
+#
+# Free tier (re-check before use): ~100k requests/day, ~10ms CPU/request,
+# D1 5GB. If Cloudflare ever asks for a card or an upgrade: stop, do not
+# add one — the API can wait or move to the Render backup in ../api/.
+
+name = "atlas-progress-api"
+main = "worker.js"
+compatibility_date = "2026-12-30"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "atlas-progress"
+database_id = "REPLACE_AFTER_D1_CREATE"

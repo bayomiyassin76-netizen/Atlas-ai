@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas AI — training relay status</title>
+<meta name="description" content="Atlas AI: an original language model trained from random initialization on a free checkpoint relay (Kaggle, Colab, laptop).">
+<style>
+  :root{
+    --bg:#f7f5f0; --card:#ffffff; --ink:#16283f; --muted:#5b6b7f;
+    --blue:#1d5fd1; --blue-dark:#123a7d; --orange:#f07300;
+    --line:#e3ded2; --ok:#137a3f; --warn:#9a5b00;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:880px;margin:0 auto;padding:32px 20px 64px}
+  header h1{margin:0;font-size:34px;letter-spacing:-.02em}
+  header h1 .dot{color:var(--orange)}
+  header p{margin:8px 0 0;color:var(--muted);max-width:62ch}
+  .banner{margin:22px 0;padding:12px 16px;border:1px solid var(--line);
+          border-left:4px solid var(--orange);background:var(--card);
+          border-radius:10px;font-size:14px}
+  .banner strong{color:var(--warn)}
+  h2{margin:34px 0 12px;font-size:20px}
+  .relay{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+  .node{flex:1 1 120px;background:var(--card);border:1px solid var(--line);
+        border-radius:12px;padding:14px;text-align:center}
+  .node b{display:block;font-size:15px}
+  .node span{font-size:12.5px;color:var(--muted)}
+  .arrow{align-self:center;color:var(--blue);font-weight:700}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .card h3{margin:0 0 4px;font-size:16px}
+  .card p{margin:0;font-size:14px;color:var(--muted)}
+  .tag{display:inline-block;margin-top:10px;padding:2px 9px;border-radius:999px;
+       font-size:12px;font-weight:600;background:#e8effc;color:var(--blue-dark)}
+  .tag.wait{background:#fdf0dd;color:var(--warn)}
+  .tag.ready{background:#e6f4ec;color:var(--ok)}
+  table{width:100%;border-collapse:collapse;background:var(--card);
+        border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line)}
+  th{background:#eef2f9;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
+  tr:last-child td{border-bottom:0}
+  code{font:13px ui-monospace,Consolas,monospace;word-break:break-all}
+  footer{margin-top:40px;color:var(--muted);font-size:13px}
+  @media (max-width:560px){ .arrow{transform:rotate(90deg)} .node{flex-basis:100%} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Atlas AI<span class="dot">.</span></h1>
+    <p>An original language model trained from random initialization — no
+       borrowed weights — on a relay of free GPUs. One model, many
+       engines, taking turns. Free GPUs cannot be merged into one
+       cluster, so each engine trains the same checkpoint, saves it,
+       and hands it to the next.</p>
+  </header>
+
+  <div class="banner" id="data-banner">
+    <strong>Sample data.</strong> The progress API is not deployed yet,
+    so the checkpoint numbers below are labelled examples, not live
+    training results. This banner disappears only when real data is
+    fetched from the API.
+  </div>
+
+  <h2>The checkpoint relay</h2>
+  <div class="relay" aria-label="Relay diagram">
+    <div class="node"><b>Kaggle</b><span>main engine<br>~30 GPU-h/week, 12h runs</span></div>
+    <div class="arrow">&rarr;</div>
+    <div class="node"><b>HF Hub</b><span>checkpoint store<br>save every checkpoint</span></div>
+    <div class="arrow">&rarr;</div>
+    <div class="node"><b>Colab</b><span>second engine<br>free T4, tab stays open</span></div>
+    <div class="arrow">&rarr;</div>
+    <div class="node"><b>Laptop</b><span>overnight engine<br>RTX 5060, models on D:</span></div>
+    <div class="arrow">&rarr;</div>
+    <div class="node"><b>Progress API</b><span>registry + this page<br>step, hash, eval loss</span></div>
+  </div>
+
+  <h2>Latest checkpoint</h2>
+  <table>
+    <tbody id="checkpoint-body">
+      <tr><th>Step</th><td id="ck-step">—</td></tr>
+      <tr><th>Trained on</th><td id="ck-service">—</td></tr>
+      <tr><th>Model</th><td id="ck-model">—</td></tr>
+      <tr><th>Eval loss</th><td id="ck-loss">—</td></tr>
+      <tr><th>SHA256</th><td><code id="ck-sha">—</code></td></tr>
+      <tr><th>Stored at</th><td><code id="ck-location">—</code></td></tr>
+      <tr><th>Registered</th><td id="ck-time">—</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Services and free quotas</h2>
+  <div class="grid" id="services"></div>
+
+  <footer>
+    Rules: no credit card, no paid subscriptions or APIs, no automatic
+    upgrades, quotas are real and finite, every checkpoint saved.
+    Quotas checked 2026-12-30 — re-check before use.
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   CONFIG — set this after the Cloudflare Worker is deployed,
+   e.g. "https://atlas-progress-api.<account>.workers.dev"
+   Leave empty to show clearly-labelled sample data.
+   ============================================================ */
+const ATLAS_API_URL = "";
+
+const SAMPLE = {
+  latest_checkpoint: {
+    step: 0, service: "— (no training run yet)", model: "atlas-50m (planned)",
+    eval_loss: null, sha256: "sample — no checkpoint registered yet",
+    location: "hf://<user>/atlas-checkpoints (repo not created yet)",
+    created_at: "—"
+  }
+};
+
+const SERVICES = [
+  ["Kaggle", "Main training engine. ~30 GPU-h/week, 2xT4 16GB, 12h background runs.", "Account phone-verified", "ready"],
+  ["Google Colab", "Second training engine. Free T4, unpublished limits, tab must stay open.", "Waiting: phone tap", "wait"],
+  ["Hugging Face Hub", "Checkpoint + dataset store. 100GB private at last check.", "Needs free signup", "wait"],
+  ["Laptop RTX 5060", "Overnight training + chat. 8GB VRAM, models on D:, close Unreal first.", "Available", "ready"],
+  ["GitHub", "Code + config backup. Never commit keys or weights.", "Connected", "ready"],
+  ["GitHub Codespaces", "CPU dev + dataset prep. 120 core-h/month, no GPU.", "Code-ready (.devcontainer)", ""],
+  ["Cloudflare Workers + D1", "Progress API + checkpoint registry. ~100k req/day, D1 5GB.", "Code-ready, needs signup", ""],
+  ["Netlify / Vercel", "This status page. Free static hosting, one of them only.", "Code-ready, needs signup", ""],
+  ["Render / Railway", "Backup API host only. Sleeps; ephemeral disk.", "Later, if needed", ""],
+  ["HF ZeroGPU", "Chat demo only. ~5 min/day — never train here.", "Later, model first", ""]
+];
+
+function renderServices() {
+  document.getElementById("services").innerHTML = SERVICES.map(function (s) {
+    return '<div class="card"><h3>' + s[0] + '</h3><p>' + s[1] + '</p>' +
+           '<span class="tag ' + s[3] + '">' + s[2] + '</span></div>';
+  }).join("");
+}
+
+function renderCheckpoint(ck) {
+  ck = ck || {};
+  const set = function (id, v) {
+    document.getElementById(id).textContent =
+      (v === null || v === undefined || v === "") ? "—" : String(v);
+  };
+  set("ck-step", ck.step);
+  set("ck-service", ck.service);
+  set("ck-model", ck.model);
+  set("ck-loss", ck.eval_loss);
+  set("ck-sha", ck.sha256);
+  set("ck-location", ck.location);
+  set("ck-time", ck.created_at);
+}
+
+async function load() {
+  renderServices();
+  if (!ATLAS_API_URL) { renderCheckpoint(SAMPLE.latest_checkpoint); return; }
+  try {
+    const res = await fetch(ATLAS_API_URL.replace(/\/+$/, "") + "/status");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    renderCheckpoint(data.latest_checkpoint);
+    const banner = document.getElementById("data-banner");
+    banner.innerHTML = "<strong>Live data</strong> from the Atlas progress API" +
+      (data.latest_checkpoint ? "." : " — no checkpoint registered yet.");
+    banner.style.borderLeftColor = "var(--ok)";
+  } catch (err) {
+    renderCheckpoint(SAMPLE.latest_checkpoint);
+    document.getElementById("data-banner").innerHTML =
+      "<strong>Sample data.</strong> Could not reach the progress API (" +
+      String(err.message || err) + "), so examples are shown instead of live numbers.";
+  }
+}
+load();
+</script>
+</body>
+</html>
